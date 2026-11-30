@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- KVKK Güvenlik Kilidi: Tarayıcı düzeyinde tüm dış ağ bağlantılarını (connect/form) tamamen kapatır -->
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none';">
+  <title>Mezun Doğrulama ve Eşleştirme Aracı | Mezunlar Derneği</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+  <!-- Üst Kurumsal Başlık -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Mezun Doğrulama Aracı</h1>
+          <p class="brand-subtitle">Mezunlar Derneği Yönetim ve Üye Kontrol Paneli</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="offline-pill" title="Dış ağ bağlantıları tarayıcı güvenlik politikası (CSP) ile kapatılmıştır. TC Kimlik verileri bilgisayarınızdan dışarı çıkmaz.">
+          <span class="offline-dot"></span>
+          %100 Çevrimdışı &amp; KVKK Güvenli
+        </span>
+        <button type="button" id="btnToggleMask" class="btn btn-ghost-light" title="Ekrandaki TC Kimlik Numaralarını maskeler veya gösterir">
+          TC Gizlilik: Açık (123*****90)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 1. AŞAMA: Ana Mezun Excel Yükleme Kartı -->
+    <section id="uploadSection" class="card">
+      <input type="file" id="alumniFileInput" accept=".xlsx,.xls,.csv,.tsv,.txt" class="hidden">
+      <div id="alumniDropzone" class="dropzone" role="button" tabindex="0" aria-label="Okul mezun listesi Excel dosyasını yükleyin">
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/>
+            <polyline points="9 15 12 12 15 15"/>
+          </svg>
+        </div>
+        <h2 class="dropzone-title">Okulun Ana Mezun Listesini Yükleyin</h2>
+        <p class="dropzone-desc">
+          Mezunların TC Kimlik Numaralarını ve isimlerini içeren Excel (<strong>.xlsx, .xls</strong>) veya <strong>.csv</strong> dosyasını buraya sürükleyip bırakın ya da bilgisayarınızdan seçin.
+        </p>
+        <div class="dropzone-actions">
+          <button type="button" id="btnPickAlumniFile" class="btn btn-primary">
+            Mezun Excel Dosyası Seç
+          </button>
+          <button type="button" id="btnLoadDemoData" class="btn btn-secondary">
+            Örnek Mezun Verisiyle Hemen Dene
+          </button>
+        </div>
+        <p class="kvkk-note">
+          Verileriniz hiçbir sunucuya gönderilmez; yalnızca bu tarayıcı sekmesi açıkken yerel bellekte işlenir. Sayfayı kapattığınızda otomatik silinir.
+        </p>
+      </div>
+    </section>
+
+    <!-- Aktif Mezun Veritabanı Durum Çubuğu (Dosya Yüklendiğinde Görünür) -->
+    <section id="dbSummarySection" class="db-summary-bar hidden">
+      <div class="db-summary-info">
+        <div class="db-file-badge">
+          <div class="db-check-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <div>
+            <div id="dbFileName" class="db-file-name">Mezun_Listesi.xlsx</div>
+            <div id="dbMappingSummary" class="db-file-meta">Sütunlar otomatik eşleştirildi</div>
+          </div>
+        </div>
+
+        <div class="stat-chips">
+          <span id="dbStatTotal" class="stat-chip">0 Mezun</span>
+          <span id="dbStatUniqueTc" class="stat-chip">0 Tekil TC</span>
+        </div>
+
+        <div id="sheetSelectWrapper" class="hidden">
+          <select id="alumniSheetSelect" class="select-control" style="padding: 5px 10px; font-size: 0.82rem;" aria-label="Excel sayfası seçin"></select>
+        </div>
+      </div>
+
+      <div class="db-summary-controls">
+        <button type="button" id="btnOpenAlumniMapping" class="btn btn-secondary btn-sm">
+          Sütun Eşleştirmesini Düzenle
+        </button>
+        <button type="button" id="btnReplaceAlumniFile" class="btn btn-secondary btn-sm">
+          Dosyayı Değiştir
+        </button>
+        <button type="button" id="btnClearAlumniDb" class="btn btn-danger-outline btn-sm">
+          Listeyi Kapat
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. AŞAMA: Ana Çalışma Alanı -->
+    <div id="workspaceMain" class="hidden">
+
+      <!-- Sekme Menüsü -->
+      <nav class="tabs-nav" role="tablist">
+        <button type="button" id="tabBtnSingle" class="tab-btn active" role="tab" aria-selected="true">
+          Tekli Mezun Sorgulama
+        </button>
+        <button type="button" id="tabBtnBatch" class="tab-btn" role="tab" aria-selected="false">
+          Toplu Başvuru Listesi Karşılaştır
+          <span id="batchCountBadge" class="tab-count-badge hidden">0</span>
+        </button>
+        <button type="button" id="tabBtnBrowse" class="tab-btn" role="tab" aria-selected="false">
+          Mezun Listesine Göz At
+          <span id="browseCountBadge" class="tab-count-badge">0</span>
+        </button>
+      </nav>
+
+      <!-- SEKME 1: Tekli Mezun Sorgulama -->
+      <section id="panelSingle" role="tabpanel">
+        <div class="card">
+          <form id="singleVerifyForm" autocomplete="off">
+            <div class="search-grid">
+              <div class="field-group">
+                <label for="singleQueryInput" class="field-label">
+                  TC Kimlik No veya Ad Soyad ile Sorgula
+                </label>
+                <input
+                  type="text"
+                  id="singleQueryInput"
+                  class="input-control input-control-lg"
+                  placeholder="Örn: 10000000146 veya Ahmet Yılmaz..."
+                >
+              </div>
+
+              <div class="field-group">
+                <label for="singleNameCompareInput" class="field-label">
+                  Başvuran Ad Soyad (Opsiyonel — TC ile İsim/Soyad Uyumu İçin)
+                </label>
+                <input
+                  type="text"
+                  id="singleNameCompareInput"
+                  class="input-control input-control-lg"
+                  placeholder="Soyadı değişikliği / uyuşmazlık kontrolü..."
+                >
+              </div>
+
+              <div style="display: flex; gap: 8px;">
+                <button type="submit" id="btnRunSingleVerify" class="btn btn-primary" style="padding: 12px 20px;">
+                  Doğrula
+                </button>
+                <button type="button" id="btnClearSingleQuery" class="btn btn-secondary" style="padding: 12px 14px;">
+                  Temizle
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div id="quickExampleChips" class="quick-examples hidden"></div>
+
+          <!-- Sonuç Gösterim Alanı -->
+          <div id="singleResultContainer"></div>
+        </div>
+
+        <!-- Oturum İçi Son Sorgulamalar -->
+        <div id="queryHistorySection" class="card hidden">
+          <div class="toolbar-row" style="margin-bottom: 6px;">
+            <h3 style="margin: 0; font-size: 0.96rem;">Son Sorgulamalar (Bu Oturum)</h3>
+            <button type="button" id="btnClearHistory" class="btn btn-secondary btn-sm">Geçmişi Temizle</button>
+          </div>
+          <div id="queryHistoryList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- SEKME 2: Toplu Başvuru Listesi Karşılaştırma -->
+      <section id="panelBatch" class="hidden" role="tabpanel">
+        <div class="card">
+          <input type="file" id="batchFileInput" accept=".xlsx,.xls,.csv,.tsv,.txt" class="hidden">
+
+          <div id="batchUploadArea">
+            <div id="batchDropzone" class="dropzone" role="button" tabindex="0">
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                  <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+                  <path d="M9 14l2 2 4-4"/>
+                </svg>
+              </div>
+              <h3 class="dropzone-title">Dernek Üye Başvuru Listesini Yükleyin</h3>
+              <p class="dropzone-desc">
+                Google Forms, web sitesi veya kayıt formundan aldığınız başvuru Excel/CSV dosyasını yükleyin; tüm başvurular ana mezun listesiyle saniyeler içinde karşılaştırılsın.
+              </p>
+              <div class="dropzone-actions">
+                <button type="button" id="btnPickBatchFile" class="btn btn-primary">
+                  Başvuru Excel/CSV Seç
+                </button>
+                <button type="button" id="btnLoadDemoBatch" class="btn btn-secondary">
+                  Örnek Başvuru Listesiyle Test Et
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="batchLoadedArea" class="hidden">
+            <div class="toolbar-row">
+              <div>
+                <strong id="batchFileNameLabel" style="font-size: 1rem;">Basvurular.xlsx</strong>
+                <div id="batchMappingInfo" style="font-size: 0.82rem; color: var(--text-secondary);"></div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" id="btnOpenBatchMapping" class="btn btn-secondary btn-sm">
+                  Başvuru Sütunlarını Düzenle
+                </button>
+                <button type="button" id="btnExportBatchXlsx" class="btn btn-success btn-sm">
+                  Doğrulama Raporunu İndir (.xlsx)
+                </button>
+                <button type="button" id="btnResetBatch" class="btn btn-secondary btn-sm">
+                  Yeni Başvuru Dosyası Seç
+                </button>
+              </div>
+            </div>
+
+            <!-- Özet Filtre Kartları -->
+            <div id="batchStatsContainer" class="batch-stats-grid"></div>
+
+            <div class="toolbar-row">
+              <input
+                type="text"
+                id="batchSearchInput"
+                class="input-control"
+                style="max-width: 360px; padding: 8px 12px; font-size: 0.88rem;"
+                placeholder="Sonuçlarda isim, TC veya açıklama ara..."
+              >
+              <span id="batchFilteredCountLabel" style="font-size: 0.84rem; color: var(--text-secondary);"></span>
+            </div>
+
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Satır</th>
+                    <th>Başvuran TC</th>
+                    <th>Başvuran Ad Soyad</th>
+                    <th>Doğrulama Durumu</th>
+                    <th>Okul Kaydındaki İsim</th>
+                    <th>Mezuniyet / Bölüm</th>
+                    <th>Açıklama / Detay</th>
+                  </tr>
+                </thead>
+                <tbody id="batchTableBody"></tbody>
+              </table>
+            </div>
+            <div id="batchPaginationBar" class="pagination-bar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 3: Yüklü Mezun Listesine Göz At -->
+      <section id="panelBrowse" class="hidden" role="tabpanel">
+        <div class="card">
+          <div class="toolbar-row">
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1;">
+              <input
+                type="text"
+                id="browseSearchInput"
+                class="input-control"
+                style="max-width: 320px; padding: 8px 12px; font-size: 0.88rem;"
+                placeholder="Listede isim, TC veya bölüm ara..."
+              >
+              <select id="browseYearFilter" class="select-control" style="max-width: 190px; padding: 8px 12px; font-size: 0.88rem;">
+                <option value="">Tüm Mezuniyet Yılları</option>
+              </select>
+              <select id="browseDeptFilter" class="select-control" style="max-width: 220px; padding: 8px 12px; font-size: 0.88rem;">
+                <option value="">Tüm Bölümler / Alanlar</option>
+              </select>
+            </div>
+            <span id="browseCountInfo" style="font-size: 0.84rem; color: var(--text-secondary);"></span>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>T.C. Kimlik No</th>
+                  <th>Ad Soyad</th>
+                  <th>Mezuniyet Yılı</th>
+                  <th>Bölüm / Alan</th>
+                  <th>Ek Bilgiler</th>
+                  <th>Kaynak</th>
+                </tr>
+              </thead>
+              <tbody id="browseTableBody"></tbody>
+            </table>
+          </div>
+          <div id="browsePaginationBar" class="pagination-bar"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Sütun Eşleştirme Düzenleme Modalı -->
+  <div id="mappingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mappingModalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="mappingModalTitle" class="modal-title">Excel Sütun Eşleştirmesi</h3>
+        <button type="button" id="btnCloseMappingModal" class="btn btn-secondary btn-sm">Kapat</button>
+      </div>
+
+      <p style="margin: 0 0 14px; font-size: 0.86rem; color: var(--text-secondary);">
+        Excel dosyanızdaki başlık satırını ve hangi sütunun TC Kimlik No / Ad Soyad bilgisini tuttuğunu aşağıdan seçebilirsiniz.
+      </p>
+
+      <div class="mapping-grid">
+        <div class="field-group">
+          <label for="mapHeaderRowSelect" class="field-label">Tablo Başlık Satırı</label>
+          <select id="mapHeaderRowSelect" class="select-control"></select>
+        </div>
+
+        <div class="field-group">
+          <label for="mapTcColSelect" class="field-label">T.C. Kimlik No Sütunu</label>
+          <select id="mapTcColSelect" class="select-control"></select>
+        </div>
+
+        <div class="field-group">
+          <label for="mapNameModeSelect" class="field-label">İsim Sütun Yapısı</label>
+          <select id="mapNameModeSelect" class="select-control">
+            <option value="full">Tek Sütun (Ad Soyad Birlikte)</option>
+            <option value="split">İki Ayrı Sütun (Ad ve Soyad Ayrı)</option>
+          </select>
+        </div>
+
+        <div id="mapFullNameGroup" class="field-group">
+          <label for="mapFullNameColSelect" class="field-label">Ad Soyad Sütunu</label>
+          <select id="mapFullNameColSelect" class="select-control"></select>
+        </div>
+      </div>
+
+      <div id="mapSplitNameGroup" class="mapping-grid hidden">
+        <div class="field-group">
+          <label for="mapFirstNameColSelect" class="field-label">Ad (İsim) Sütunu</label>
+          <select id="mapFirstNameColSelect" class="select-control"></select>
+        </div>
+        <div class="field-group">
+          <label for="mapLastNameColSelect" class="field-label">Soyad Sütunu</label>
+          <select id="mapLastNameColSelect" class="select-control"></select>
+        </div>
+      </div>
+
+      <div id="mapExtraGroup" class="mapping-grid">
+        <div class="field-group">
+          <label for="mapGradYearColSelect" class="field-label">Mezuniyet Yılı / Dönemi Sütunu (Opsiyonel)</label>
+          <select id="mapGradYearColSelect" class="select-control"></select>
+        </div>
+        <div class="field-group">
+          <label for="mapDeptColSelect" class="field-label">Bölüm / Alan / Sınıf Sütunu (Opsiyonel)</label>
+          <select id="mapDeptColSelect" class="select-control"></select>
+        </div>
+      </div>
+
+      <div>
+        <strong style="font-size: 0.84rem; color: var(--text-secondary); display: block; margin-bottom: 6px;">
+          Önizleme (İlk 4 Kayıt):
+        </strong>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>TC Kimlik No</th>
+                <th>Ad Soyad</th>
+                <th>Mezuniyet Yılı</th>
+                <th>Bölüm / Alan</th>
+              </tr>
+            </thead>
+            <tbody id="mappingPreviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btnCancelMapping" class="btn btn-secondary">Vazgeç</button>
+        <button type="button" id="btnSaveMapping" class="btn btn-primary">Uygula ve Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/xlsx-engine.js"></script>
+  <script src="./js/verifier.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
