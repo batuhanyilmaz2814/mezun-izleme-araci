@@ -2,6 +2,9 @@
 
 Mezunlar derneği yönetim kurulu için geliştirilmiş, **%100 çevrimdışı (sunucusuz) çalışan** TC Kimlik Numarası ve Ad-Soyad tabanlı mezun doğrulama aracı.
 
+**Canlı Önizleme (Demo):** https://batuhanyilmaz2814.github.io/mezun-izleme-araci/
+*(Açılan sayfada **"Örnek Mezun Verisiyle Hemen Dene"** butonuna tıklayarak tüm özellikleri anında test edebilirsiniz.)*
+
 ## Öne Çıkan Özellikler
 
 - **%100 Çevrimdışı & KVKK Güvenli:** Kurulum, sunucu veya internet bağlantısı gerektirmez. Tarayıcı güvenlik politikası (`Content-Security-Policy: connect-src 'none'`) ile dış ağ erişimi kilitlenmiştir; TC Kimlik verileri bilgisayardan dışarı çıkmaz.
