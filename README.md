@@ -43,3 +43,8 @@ Mezunlar derneği yönetim kurulu için geliştirilmiş, **%100 çevrimdışı (
 ```
 
 > **KVKK Notu:** `.gitignore` dosyası gerçek `.xlsx`, `.xls` ve `.csv` dosyalarının yanlışlıkla Git deposuna eklenmesini engelleyecek şekilde yapılandırılmıştır (yalnızca `ornek_veriler/` altındaki sentetik şablonlara izin verilir).
+
+## Lisans
+
+Bu proje **MIT Lisansı** altında lisanslanmıştır. Ayrıntılar için [LICENSE](./LICENSE) dosyasına göz atabilirsiniz. Uygulama açık kaynaklı bir doğrulama aracı olarak "olduğu gibi" sunulmakta olup, işlenen gerçek mezun/üye verilerinin 6698 sayılı KVKK kapsamındaki güvenliği ve hukuka uygun kullanımı ilgili dernek/kurum yönetiminin sorumluluğundadır.
+
