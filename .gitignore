@@ -1,0 +1,15 @@
+# Gerçek mezun/üye kişisel verilerini (KVKK) yanlışlıkla Git'e göndermemek için:
+# (Yalnızca ornek_veriler/ altındaki sentetik şablonlara izin verilir)
+*.xlsx
+*.xls
+*.csv
+!ornek_veriler/*.xlsx
+!ornek_veriler/*.csv
+
+# İşletim sistemi ve editör dosyaları
+.DS_Store
+Thumbs.db
+~$*
+.vscode/
+.idea/
+node_modules/
